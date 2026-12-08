@@ -30,3 +30,22 @@
 - Verified that the title change is committed as `cc79891`. Dropped the font-size change at the user's request.
 - Agreed to cover both Markdown and PDF on PowerShell and Bash. Inspected the single-file handlers and paused at the implementation edit gate.
 - Resume by confirming the preview batch. Fullscreen Alt+Tab and global instruction loading still need runtime checks. Opt-in auto-pull remains a separate decision.
+
+## Wildcard Markdown and PDF previews
+
+- Added current-directory wildcard selection to PowerShell and handled both literal patterns and Bash-expanded arguments. Each Markdown render uses a distinct temporary output directory.
+- `tests/verify-refactor.ps1` passed 399 checks. `tests/verify-linux.sh` passed under Git Bash, with mocked rendering and viewer launch. Both suites exercised the public preview commands, including unquoted wildcards, filenames with spaces, mixed types, no matches, directories, and colliding Markdown names.
+- On Codex 0.172.0, prompt inspection with the installed Codex home found global instructions with and without the skip option. Repository instructions appeared only without the option. Fullscreen Alt+Tab verification remains open.
+- Next, commit this batch and prepare the documentation inventory and migration proposal.
+
+## Documentation inventory and migration plan
+
+- Confirmed the preview implementation commit (`fa89856`) and its separate handoff commit (`09b574e`).
+- Inventoried the tracked guides, conventions, samples, and feature resources. Recorded proposed owners and link updates in [the spec](spec.md#devkit-documentation-cleanup), including the stale root checklist and the duplicated launcher guidance in README and setup.
+- Verified the stable C guide and sample paths against code or test references. Actual guide migration is outside this plan batch. Fullscreen Alt+Tab inspection is still pending.
+
+## Codex title updates in fullscreen workspaces
+
+- A fresh launch still showed the Codex thread name and folder in Alt+Tab. The expected title is the original launch folder for `meowsky ./` or `bach` for `meowsky bach`, including after switching panes or changing directory.
+- Passed `tui.terminal_title=[]` to Codex for these two launch commands. The PowerShell suite passed 402 checks, including both affected commands, the combined `--skip` arguments, and the Launchpad launch.
+- You confirmed that the title works after updating your PowerShell profile. The desktop report did not specify a separate Bach run or pane-by-pane results. The regression suite covers the arguments for both launches.

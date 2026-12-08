@@ -218,7 +218,6 @@ try {
   Assert-Equal ($fallbackPrompt -match 'Before modifying any files|Never run `git commit`') $false 'Fallback excludes global rules'
   $env:MEOWSKY_DEVKIT_HOME = $repo
   $primaryPrompt = Get-MeowskyCodexPrompt '2026-09-26' $project 'tree fixture' 'git fixture'
-  Assert-Equal ($primaryPrompt -match 'Give a concise orientation') $true 'Primary project orientation'
   Assert-Equal ($primaryPrompt.Contains($cDevelopmentGuide)) $true 'Primary C guide path'
   Assert-Equal ($primaryPrompt.Contains('$cDevelopmentGuide')) $false 'Primary C guide placeholder resolved'
   Assert-Equal ($primaryPrompt -match 'Before modifying any files|Never run `git commit`') $false 'Primary excludes global rules'
@@ -261,8 +260,16 @@ try {
     if ($Name -eq 'wt.exe') { return [pscustomobject]@{ Source = 'Invoke-TestWt' } }
     Microsoft.PowerShell.Core\Get-Command @PSBoundParameters
   }
-  function Invoke-TestPandoc { $script:pandocArgs = $args; $global:LASTEXITCODE = 0 }
-  function Start-Process { param($FilePath) $script:opened = $FilePath }
+  function Invoke-TestPandoc {
+    $script:pandocArgs = $args
+    $script:previewInputs += $args[-1]
+    $global:LASTEXITCODE = 0
+  }
+  function Start-Process {
+    param($FilePath)
+    $script:opened = $FilePath
+    $script:previewOutputs += $FilePath
+  }
   function Invoke-TestWt { $script:terminalArgs = $args }
   function Clear-Host {}
   function Start-Sleep { param($Milliseconds) }
@@ -277,6 +284,37 @@ try {
   meowsky markdown a.md
   meowsky pdf sample.pdf
   Assert-Equal $script:opened (Join-Path $project 'sample.pdf') 'PDF viewer'
+  Set-Content -LiteralPath (Join-Path $project 'same name.md') '# Preview'
+  Set-Content -LiteralPath (Join-Path $project 'same_name.md') '# Preview'
+  Set-Content -LiteralPath (Join-Path $project 'second file.pdf') 'fixture'
+  New-Item -ItemType Directory -Path (Join-Path $project 'folder.md'), (Join-Path $project 'folder.pdf') | Out-Null
+  Push-Location $project
+  try {
+    foreach ($pattern in @('*', '*.md')) {
+      $script:previewInputs = @()
+      $script:previewOutputs = @()
+      meowsky md $pattern
+      $names = $script:previewInputs | ForEach-Object { [IO.Path]::GetFileName($_) }
+      Assert-Equal (($names | Sort-Object) -join '|') 'a.md|same name.md|same_name.md' "Markdown files for $pattern"
+      Assert-Equal @($script:previewOutputs | Sort-Object -Unique).Count 3 "Distinct Markdown output paths for $pattern"
+    }
+    foreach ($pattern in @('*', '*.pdf')) {
+      $script:previewOutputs = @()
+      meowsky pdf $pattern
+      $names = $script:previewOutputs | ForEach-Object { [IO.Path]::GetFileName($_) }
+      Assert-Equal (($names | Sort-Object) -join '|') 'sample.pdf|second file.pdf' "PDF files for $pattern"
+    }
+    Push-Location 'folder.md'
+    try {
+      Set-Content -LiteralPath 'only.txt' 'fixture'
+      Assert-Throws { meowsky md * } 'No .md files matched: *'
+      Assert-Throws { meowsky pdf *.pdf } 'No .pdf files matched: *.pdf'
+    } finally {
+      Pop-Location
+    }
+  } finally {
+    Pop-Location
+  }
   meowsky animate matrix
   Assert-Equal $script:matrixStarted $true 'Matrix dispatch'
   meowsky animate cat
@@ -324,6 +362,8 @@ try {
   Assert-Equal ($encoded[1] -match 'meowsky animate matrix') $true 'Matrix pane preserved'
   Assert-Equal ($encoded[2] -match 'Start-MeowskyStatusPanel') $true 'Status pane preserved'
   Assert-Equal (($encoded -join "`n") -match 'Start-MeowskyTreePanel') $false 'No tree pane in development layout'
+  $titleOverride = " -Arguments @('-c', 'tui.terminal_title=[]')"
+  Assert-Equal ($encoded[0].Contains($titleOverride)) $true 'Development disables Codex title updates'
   $developmentPanes = $encoded
   $developmentArgs = @($script:terminalArgs)
   for ($i = 0; $i -lt $developmentArgs.Count; $i++) {
@@ -344,7 +384,11 @@ try {
   $promptPathEncoded = [regex]::Match($encoded[0], "FromBase64String\('([^']+)'\)").Groups[1].Value
   $promptPath = [Text.Encoding]::Unicode.GetString([Convert]::FromBase64String($promptPathEncoded))
   $workspacePrompt = Get-Content -Raw -LiteralPath $promptPath
-  Assert-Equal ($workspacePrompt -match 'inspect README.md if present') $true 'Current-directory development orientation preserved'
+  foreach ($prompt in @($workspacePrompt, $primaryPrompt, $fallbackPrompt)) {
+    Assert-Equal ($prompt -match 'dev/current\.md, dev/spec\.md, and dev/goal\.md') $true 'Startup checks development files in order'
+    Assert-Equal ($prompt -match 'If none exists in dev/, check .* in development/\. .* read the files that exist') $true 'Startup supports alternate folder and partial files'
+    Assert-Equal ($prompt -match 'If neither directory contains any of these files, inspect README\.md') $true 'Startup uses docs only when development files are absent'
+  }
   Assert-Equal ($workspacePrompt.Contains($cDevelopmentGuide)) $true 'Current-directory workspace can locate C guide'
   Assert-Equal ([regex]::Matches($workspacePrompt, 'Workspace root:').Count) 1 'Development context appears once'
   Remove-Item -LiteralPath $promptPath
@@ -364,7 +408,7 @@ try {
     Invoke-Expression "meowsky ./ $flag"
     $commandIndex = [array]::IndexOf($script:terminalArgs, '-EncodedCommand')
     $skipPane = [Text.Encoding]::Unicode.GetString([Convert]::FromBase64String($script:terminalArgs[$commandIndex + 1]))
-    Assert-Equal ($skipPane.Contains("-Arguments @('-c', 'project_doc_max_bytes=0')")) $true "$flag passes the Codex override"
+    Assert-Equal ($skipPane.Contains("-Arguments @('-c', 'tui.terminal_title=[]', '-c', 'project_doc_max_bytes=0')")) $true "$flag passes both Codex overrides"
   }
   Assert-Throws { meowsky bach unexpected } 'Usage: meowsky bach'
   Assert-Throws { meowsky launchpad unexpected } 'Usage: meowsky launchpad'
@@ -526,6 +570,10 @@ try {
     Assert-Equal $districtPanes[1] $expectedShell "$district shell only loads profile and restores terminal defaults"
     $normalizedCodex = $districtPanes[0] -replace "FromBase64String\('[^']+'\)", "FromBase64String('<prompt>')"
     $normalizedDevelopmentCodex = $developmentPanes[0] -replace "FromBase64String\('[^']+'\)", "FromBase64String('<prompt>')"
+    Assert-Equal ($districtPanes[0].Contains($titleOverride)) ($district -eq 'bach') "$district title override scope"
+    if ($district -eq 'launchpad') {
+      $normalizedDevelopmentCodex = $normalizedDevelopmentCodex.Replace($titleOverride, '')
+    }
     Assert-Equal $normalizedCodex $normalizedDevelopmentCodex "$district shares Codex startup without additional editor, server, or panel commands"
     $commandIndex = [Array]::IndexOf($script:terminalArgs, '-EncodedCommand')
     $decoded = [Text.Encoding]::Unicode.GetString([Convert]::FromBase64String($script:terminalArgs[$commandIndex + 1]))
