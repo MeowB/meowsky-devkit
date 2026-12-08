@@ -7,3 +7,5 @@
 - Start Meowsky Windows Terminal windows one font-size step smaller, equivalent to `Ctrl+-` once.
 - Make `meowsky md *` preview all Markdown files in the current directory.
 - Review the DevKit docs for overlap, stale guidance, and misplaced material.
+- Add command suggestions based on shell history to the basic DevKit, matching the autocomplete already available on the laptop.
+- Reduce the default PowerShell terminal font size by the equivalent of three Ctrl+- presses so it does not need to be resized on startup.
