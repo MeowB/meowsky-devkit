@@ -45,4 +45,5 @@ if (Get-Module -ListAvailable -Name PSReadLine) {
     Member = "${meowskyEscape}[96m"
     Error = "${meowskyEscape}[91m"
   }
+  if ($env:MEOWSKY_DIRECTORY_PROMPT -ne 'off') { Set-MeowskyDirectoryPrompt }
 }

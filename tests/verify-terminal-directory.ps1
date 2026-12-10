@@ -102,15 +102,36 @@ Set-Location HKCU:
 $result = prompt
 if ($result -ne 'ORIGINAL:True:23') { throw 'Non-filesystem prompt changed' }
 'PROMPT_OK'
+
+Set-MeowskyDirectoryPrompt
+if ($global:MeowskyDirectoryPrompt) { throw 'Directory prompt activated with redirected console output' }
+function global:Get-History { param([int]$Count) $global:MockPromptHistory }
+$global:MeowskyDirectoryPrompt = @{ Location = $null; HistoryId = $null; Submitting = $false }
+$global:MeowskyTerminalPromptRenderer = ${function:Get-MeowskyDirectoryPromptText}
+$active = "$([char]0x2514)$([char]0x2500) "
+Set-Location $PSScriptRoot
+if ((prompt) -cne $active -or (prompt) -cne $active) { throw 'Incorrect active prompt prefix' }
+$global:MeowskyDirectoryPrompt.Submitting = $true
+if ((prompt) -cne "$([char]0x2502)  ") { throw 'Incorrect submitted prompt prefix' }
+$global:MeowskyDirectoryPrompt.Submitting = $false
+$global:MockPromptHistory = [pscustomobject]@{ Id = 1; CommandLine = 'pwd' }
+if ((prompt) -cne $active -or (prompt) -cne $active) { throw 'Incorrect active prompt after pwd' }
+Set-Location ..
+if ((prompt) -cne $active) { throw 'Incorrect active prompt after changing location' }
+'DIRECTORY_PROMPT_OK'
 '@
   $probePath = Join-Path $fixture 'prompt.ps1'
   [IO.File]::WriteAllText($probePath, $probe)
   foreach ($shell in @('powershell.exe', 'pwsh.exe')) {
     if (-not (Get-Command $shell -ErrorAction SilentlyContinue)) { continue }
     $output = & $shell -NoProfile -File $probePath -TerminalPath (Join-Path $repo 'core/terminal.ps1') 2>&1 | Out-String
-    Assert-Directory ($LASTEXITCODE -eq 0 -and $output.Contains('PROMPT_OK')) "$shell prompt checks: $output"
-    Assert-Directory ([regex]::Matches($output, [regex]::Escape("$([char]27)]9;9;")).Count -eq 2) "$shell reports filesystem prompts only"
-    Assert-Directory ($output.Contains("$([char]27)]9;9;`"$fixture`"$([char]27)\")) "$shell reports the actual directory"
+    Assert-Directory ($LASTEXITCODE -eq 0 -and $output.Contains('DIRECTORY_PROMPT_OK')) "$shell prompt checks: $output"
+    $classicOutput, $directoryOutput = $output -split '\bPROMPT_OK\b', 2
+    Assert-Directory ([regex]::Matches($classicOutput, [regex]::Escape("$([char]27)]9;9;")).Count -eq 2) "$shell reports filesystem prompts only"
+    Assert-Directory ($classicOutput.Contains("$([char]27)]9;9;`"$fixture`"$([char]27)\")) "$shell reports the actual directory"
+    Assert-Directory ([regex]::Matches($directoryOutput, ('(?m) ' + [regex]::Escape($fixture) + '\r?$')).Count -eq 2) "$shell displays one header initially and one after pwd"
+    $parent = Split-Path $fixture -Parent
+    Assert-Directory ([regex]::Matches($directoryOutput, ('(?m) ' + [regex]::Escape($parent) + '\r?$')).Count -eq 1) "$shell displays a header after changing location"
   }
 } finally {
   $env:WT_SETTINGS_DIR = $savedSettings

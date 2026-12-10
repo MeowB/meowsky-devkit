@@ -55,6 +55,12 @@ meowsky -h
 
 `gcc` and `gdb` should resolve to the same toolchain directory. For isolated checks of profile reconciliation, PATH logic, and installation module wiring without changing user configuration, run `powershell -NoProfile -File tests/verify-windows-installer.ps1` from this checkout. Rerun `scripts/install-windows.ps1` to repair or verify an existing installation; use `-Upgrade` only when you also want package upgrade checks.
 
+### PowerShell directory prompt
+
+In an interactive PowerShell tab, the experimental DevKit prompt prints the current directory once per block. The input line starts with `└─ `, submitted commands start with `│  `, and output keeps its normal formatting. Changing directories or running `pwd` starts a new block. `pwd` still prints the current path as usual.
+
+Run `Set-MeowskyDirectoryPrompt -Enabled $false` to restore your previous prompt for the session. Run `Set-MeowskyDirectoryPrompt` to turn the directory prompt back on. To start future sessions with your previous prompt, set `MEOWSKY_DIRECTORY_PROMPT` to `off` in your user environment or before the DevKit import in your profile. Sessions with a custom Enter binding or PSReadLine Vi mode use their existing prompt.
+
 ### PowerShell history suggestions
 
 In Windows Terminal, DevKit shows inline suggestions from your local PowerShell command history. Run a harmless command, then type the first few characters again. Press `Right Arrow` at the end of the line to accept the suggestion or `Tab` to open the completion menu.
