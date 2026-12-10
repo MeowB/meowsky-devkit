@@ -12,7 +12,7 @@ if (`$LASTEXITCODE -ne 0) { throw 'Fresh PowerShell meowsky test failed. See the
 'MEOWSKY_FRESH_C_VERIFIED'
 "@
   $encodedBuild = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($freshBuild))
-  $freshResult = Invoke-MeowskyFreshPowerShellCommand -Label "verify-$Shell-c-test" -FilePath $Shell `
+  $freshResult = Invoke-MeowskyFreshPowerShellCommand -Label 'verify-pwsh-c-test' -FilePath $Shell `
     -Arguments @('-NoLogo', '-NonInteractive', '-EncodedCommand', $encodedBuild)
   if (-not (($freshResult.Output | Out-String).Contains('MEOWSKY_FRESH_C_VERIFIED'))) {
     throw "A fresh $Shell session did not confirm C compilation and meowsky test."
@@ -69,34 +69,32 @@ function Test-MeowskyWindowsInstallation {
       throw "Installed Neovim configuration does not match $source"
     }
   }
-  foreach ($profilePath in (Get-MeowskyProfilePaths)) {
-    $content = (Get-MeowskyProfileText -Path $profilePath).Text
-    if ([regex]::Matches($content, '# >>> Meowsky DevKit managed import >>>').Count -ne 1 -or
-        -not $content.Contains((Join-Path $repoRoot 'powershell\profile.ps1').Replace("'", "''"))) {
-      throw "Meowsky profile import is missing or duplicated in $profilePath"
-    }
+  $profilePath = $setupPowerShell.ProfilePath
+  $content = (Get-MeowskyProfileText -Path $profilePath).Text
+  if ([regex]::Matches($content, '# >>> Meowsky DevKit managed import >>>').Count -ne 1 -or
+      -not $content.Contains((Join-Path $repoRoot 'powershell\profile.ps1').Replace("'", "''"))) {
+    throw "Meowsky profile import is missing or duplicated in $profilePath"
   }
-  foreach ($shell in @('powershell.exe', 'pwsh.exe')) {
-    if (-not (Get-Command $shell -ErrorAction SilentlyContinue)) { continue }
-    $result = Invoke-MeowskyFreshPowerShellCommand -Label "verify-$shell-profile" -FilePath $shell -Arguments @(
-      '-NoLogo', '-NonInteractive', '-Command',
-      "if (`$Error.Count -gt 0) { throw ('PowerShell profile reported an error: ' + `$Error[0]) }; if (-not (Get-Command meowsky -CommandType Function -ErrorAction SilentlyContinue)) { throw 'meowsky is unavailable in a fresh session' }; 'MEOWSKY_DISCOVERED'; 'MEOWSKY_CODEX=' + (Resolve-MeowskyCodexCommand); 'MEOWSKY_GCC=' + (Get-Command gcc.exe -CommandType Application -ErrorAction Stop).Source; 'MEOWSKY_GDB=' + (Get-Command gdb.exe -CommandType Application -ErrorAction Stop).Source"
-    )
-    $shellOutput = $result.Output | Out-String
-    if (-not $shellOutput.Contains('MEOWSKY_DISCOVERED')) {
-      throw "meowsky was not discovered in a fresh $shell session."
-    }
-    $codexMatch = [regex]::Match($shellOutput, '(?m)^MEOWSKY_CODEX=([^\r\n]+)')
-    if (-not $codexMatch.Success -or
-        (Get-MeowskyPathKey (Split-Path $codexMatch.Groups[1].Value -Parent)) -ne $expectedCodexDir) {
-      throw "Meowsky resolved an unexpected Codex executable in a fresh $shell session."
-    }
-    foreach ($name in @('GCC', 'GDB')) {
-      $match = [regex]::Match($shellOutput, "(?m)^MEOWSKY_$name=([^\r\n]+)")
-      if (-not $match.Success -or
-          (Get-MeowskyPathKey (Split-Path $match.Groups[1].Value -Parent)) -ne $expectedBin) {
-        throw "$name does not resolve to the selected toolchain in a fresh $shell session."
-      }
+
+  $shell = $setupPowerShell.Executable
+  $result = Invoke-MeowskyFreshPowerShellCommand -Label 'verify-pwsh-profile' -FilePath $shell -Arguments @(
+    '-NoLogo', '-NonInteractive', '-Command',
+    "if (`$Error.Count -gt 0) { throw ('PowerShell profile reported an error: ' + `$Error[0]) }; if (-not (Get-Command meowsky -CommandType Function -ErrorAction SilentlyContinue)) { throw 'meowsky is unavailable in a fresh session' }; 'MEOWSKY_DISCOVERED'; 'MEOWSKY_CODEX=' + (Resolve-MeowskyCodexCommand); 'MEOWSKY_GCC=' + (Get-Command gcc.exe -CommandType Application -ErrorAction Stop).Source; 'MEOWSKY_GDB=' + (Get-Command gdb.exe -CommandType Application -ErrorAction Stop).Source"
+  )
+  $shellOutput = $result.Output | Out-String
+  if (-not $shellOutput.Contains('MEOWSKY_DISCOVERED')) {
+    throw "meowsky was not discovered in a fresh $shell session."
+  }
+  $codexMatch = [regex]::Match($shellOutput, '(?m)^MEOWSKY_CODEX=([^\r\n]+)')
+  if (-not $codexMatch.Success -or
+      (Get-MeowskyPathKey (Split-Path $codexMatch.Groups[1].Value -Parent)) -ne $expectedCodexDir) {
+    throw "Meowsky resolved an unexpected Codex executable in a fresh $shell session."
+  }
+  foreach ($name in @('GCC', 'GDB')) {
+    $match = [regex]::Match($shellOutput, "(?m)^MEOWSKY_$name=([^\r\n]+)")
+    if (-not $match.Success -or
+        (Get-MeowskyPathKey (Split-Path $match.Groups[1].Value -Parent)) -ne $expectedBin) {
+      throw "$name does not resolve to the selected toolchain in a fresh $shell session."
     }
   }
 
@@ -123,10 +121,7 @@ int main(void) {
     $exe = Join-Path $fixture 'main.exe'
     Invoke-QuietNativeCommand -Label 'verify-c-build' -FilePath (Join-Path $script:cCompilerBin 'gcc.exe') `
       -Arguments @('-std=c11', '-Wall', '-Wextra', '-Wpedantic', '-g', $cFile, '-o', $exe) | Out-Null
-    foreach ($shell in @('powershell.exe', 'pwsh.exe')) {
-      if (-not (Get-Command $shell -ErrorAction SilentlyContinue)) { continue }
-      Test-MeowskyFreshCProgram -Shell $shell -Source $cFile -Program (Join-Path $fixture "fresh-$shell")
-    }
+    Test-MeowskyFreshCProgram -Shell $shell -Source $cFile -Program (Join-Path $fixture 'fresh-pwsh.exe')
     $gdbResult = Invoke-QuietNativeCommand -Label 'verify-gdb' -FilePath (Join-Path $script:cCompilerBin 'gdb.exe') `
       -Arguments @('-q', '-batch', '-ex', 'break main', '-ex', 'run', $exe)
     if (-not (($gdbResult.Output | Out-String) -match 'Breakpoint\s+1.*main')) {

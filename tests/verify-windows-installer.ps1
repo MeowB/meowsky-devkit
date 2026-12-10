@@ -18,6 +18,21 @@ function Assert-Throws([scriptblock]$Action, [string]$Label) {
 }
 
 try {
+  if ($PSVersionTable.PSVersion.Major -lt 7) {
+    Assert-Throws { Get-MeowskySetupPowerShell } 'Windows PowerShell 5.1 is rejected by setup preflight'
+  } else {
+    $probe = Get-MeowskySetupPowerShell
+    Assert-True ($probe.ProfilePath -eq $PROFILE.CurrentUserCurrentHost) 'Setup uses the PowerShell 7 console profile reported by the child'
+    & {
+      function Get-Command { return $null }
+      Assert-Throws { Get-MeowskySetupPowerShell } 'Setup rejects a missing pwsh.exe'
+    }
+    & {
+      function Get-Command { @{ Source = (Join-Path $fixture 'unlaunchable pwsh.exe') } }
+      Assert-Throws { Get-MeowskySetupPowerShell } 'Setup rejects an executable it cannot launch'
+    }
+  }
+
   # Mock policy cmdlets so no test changes the user's actual execution policy.
   . (Join-Path $repo 'scripts/installer/features/profile.ps1')
   function Get-ExecutionPolicy {
@@ -92,8 +107,27 @@ try {
   Assert-True ($LASTEXITCODE -eq 0 -and ($fresh -contains 'DISCOVERED')) 'Relocated profile loads in a fresh PowerShell process'
 
   $profile7 = Join-Path $fixture 'PowerShell/Microsoft.PowerShell_profile.ps1'
-  Install-MeowskyProfileImport -Path $profile7 -RepoRoot $checkoutB
+  $previousLegacyProfile = (Get-FileHash -LiteralPath $profile).Hash
+  & {
+    $repoRoot = $checkoutB
+    $setupPowerShell = @{ ProfilePath = $profile7; Executable = 'C:\Fixture\pwsh.exe' }
+    function Invoke-QuietNativeCommand {
+      param($Label, $FilePath, $Arguments)
+      Assert-True ($Label -eq 'configure-pwsh-profile-policy' -and
+        $FilePath -eq $setupPowerShell.Executable -and $Arguments -contains '-NoProfile') 'Policy check targets the selected PowerShell 7 executable'
+    }
+    Install-MeowskyProfile
+    Install-MeowskyProfile
+  }
   Assert-True ((Get-MeowskyProfileText $profile7).Text.Contains((Join-Path $checkoutB 'powershell/profile.ps1'))) 'New PowerShell 7 profile fixture'
+  Assert-True (([regex]::Matches((Get-MeowskyProfileText $profile7).Text, '# >>> Meowsky DevKit managed import >>>')).Count -eq 1) 'PowerShell 7 profile registration is idempotent'
+  Assert-True ((Get-FileHash -LiteralPath $profile).Hash -eq $previousLegacyProfile) 'PowerShell 5.1 profile is preserved by setup'
+  if ($PSVersionTable.PSVersion.Major -ge 7) {
+    $fixtureProfileLiteral = $profile7.Replace("'", "''")
+    $probe = ". '$fixtureProfileLiteral'; if (-not (Get-Command meowsky -CommandType Function -ErrorAction SilentlyContinue)) { exit 7 }; 'DISCOVERED'"
+    $fresh = & pwsh.exe -NoProfile -NonInteractive -Command $probe
+    Assert-True ($LASTEXITCODE -eq 0 -and ($fresh -contains 'DISCOVERED')) 'Managed profile loads Meowsky in a fresh PowerShell 7 process'
+  }
   $ambiguous = Join-Path $fixture 'ambiguous/profile.ps1'
   New-Item -ItemType Directory -Path (Split-Path $ambiguous -Parent) -Force | Out-Null
   $custom = ". `"$checkoutA\powershell\profile.ps1`"`r`nWrite-Host 'Keep this'`r`n"

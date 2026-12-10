@@ -32,19 +32,10 @@ function Initialize-MeowskyProfileExecutionPolicy {
 }
 
 function Install-MeowskyProfile {
-  foreach ($shell in @('powershell.exe', 'pwsh.exe')) {
-    $command = Get-Command $shell -ErrorAction SilentlyContinue
-    if (-not $command) { continue }
-    # Run in each edition: Windows PowerShell and PowerShell 7 may use different policy stores.
-    $policyScript = "function Initialize-MeowskyProfileExecutionPolicy {`n${function:Initialize-MeowskyProfileExecutionPolicy}`n}`ntry { Initialize-MeowskyProfileExecutionPolicy } catch { Write-Error (`$_ | Out-String); exit 1 }"
-    $encoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($policyScript))
-    Invoke-QuietNativeCommand -Label "configure-$shell-profile-policy" -FilePath $command.Source `
-      -Arguments @('-NoLogo', '-NoProfile', '-NonInteractive', '-EncodedCommand', $encoded) | Out-Null
-  }
-  $profilePaths = @(Get-MeowskyProfilePaths)
-  if ($profilePaths.Count -eq 0) { throw 'No supported PowerShell executable was found.' }
-  foreach ($profilePath in $profilePaths) {
-    Install-MeowskyProfileImport -Path $profilePath -RepoRoot $repoRoot
-  }
+  $policyScript = "function Initialize-MeowskyProfileExecutionPolicy {`n${function:Initialize-MeowskyProfileExecutionPolicy}`n}`ntry { Initialize-MeowskyProfileExecutionPolicy } catch { Write-Error (`$_ | Out-String); exit 1 }"
+  $encoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($policyScript))
+  Invoke-QuietNativeCommand -Label 'configure-pwsh-profile-policy' -FilePath $setupPowerShell.Executable `
+    -Arguments @('-NoLogo', '-NoProfile', '-NonInteractive', '-EncodedCommand', $encoded) | Out-Null
+  Install-MeowskyProfileImport -Path $setupPowerShell.ProfilePath -RepoRoot $repoRoot
 }
 

@@ -10,6 +10,7 @@ $repoRoot = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..')).Path
 . (Join-Path $PSScriptRoot 'installer/windows-files.ps1')
 . (Join-Path $PSScriptRoot 'installer/windows-process.ps1')
 
+$setupPowerShell = Get-MeowskySetupPowerShell
 $tools = Join-Path $env:LOCALAPPDATA 'nvim-tools'
 $logRoot = Join-Path $env:LOCALAPPDATA 'meowsky-devkit\logs'
 
@@ -108,4 +109,4 @@ Invoke-MeowskyStep 'Verify fresh-terminal environment' { Test-MeowskyWindowsInst
 
 Write-Host ''
 Write-Host 'Meowsky bootstrap complete.'
-Write-Host 'Open a new terminal, then run meowsky.'
+Write-Host 'Open a new PowerShell 7 terminal, then run meowsky.'

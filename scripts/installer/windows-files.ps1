@@ -1,13 +1,24 @@
-function Get-MeowskyProfilePaths {
-  $documents = [Environment]::GetFolderPath('MyDocuments')
-  $paths = @()
-  if (Get-Command powershell.exe -ErrorAction SilentlyContinue) {
-    $paths += Join-Path $documents 'WindowsPowerShell\Microsoft.PowerShell_profile.ps1'
+function Get-MeowskySetupPowerShell {
+  if ($PSVersionTable.PSVersion.Major -lt 7 -or -not $IsWindows) {
+    throw 'Windows DevKit setup requires PowerShell 7 on Windows. Open pwsh and rerun the installer.'
   }
-  if (Get-Command pwsh.exe -ErrorAction SilentlyContinue) {
-    $paths += Join-Path $documents 'PowerShell\Microsoft.PowerShell_profile.ps1'
+  $shell = (Get-Command pwsh.exe -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1).Source
+  if (-not $shell) {
+    throw 'PowerShell 7 (pwsh.exe) was not found on PATH.'
   }
-  return $paths
+
+  $PSNativeCommandUseErrorActionPreference = $false
+  $probe = 'if ($PSVersionTable.PSVersion.Major -lt 7) { exit 1 }; $PROFILE.CurrentUserCurrentHost'
+  try {
+    $profilePath = @(& $shell -NoLogo -NoProfile -NonInteractive -Command $probe)
+  } catch {
+    throw "Unable to start PowerShell 7 at ${shell}: $($_.Exception.Message)"
+  }
+  if ($LASTEXITCODE -ne 0 -or $profilePath.Count -ne 1 -or
+      -not [IO.Path]::IsPathFullyQualified([string]$profilePath[0])) {
+    throw "Could not read the PowerShell 7 console profile path from $shell."
+  }
+  [pscustomobject]@{ Executable = $shell; ProfilePath = [string]$profilePath[0] }
 }
 
 function Get-MeowskyProfileText {

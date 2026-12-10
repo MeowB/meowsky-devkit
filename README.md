@@ -74,17 +74,17 @@ This setup is meant to feel like:
 
 ### Windows
 
-Run the one-command bootstrap:
+Install PowerShell 7 and open a PowerShell 7 terminal. From the checkout, run setup:
 
 ```powershell
 .\scripts\install-windows.ps1
 ```
 
-If a new Windows machine blocks this script because script execution is disabled, bootstrap with `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\install-windows.ps1`. This bypass applies only to that installer process. The installer configures `CurrentUser RemoteSigned` in each installed PowerShell edition when no persistent policy is configured, allowing the Meowsky profile to load in future sessions. Explicit policies are preserved; incompatible policies stop profile setup with guidance.
+If a new Windows machine blocks this script because script execution is disabled, run setup with `pwsh.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\install-windows.ps1`. This bypass applies only to that installer process. The installer configures `CurrentUser RemoteSigned` for PowerShell 7 when no persistent policy is configured, allowing the Meowsky profile to load in future sessions. Explicit policies are preserved; incompatible policies stop profile setup with guidance.
 
 The installer also configures `Alt+Shift+-` and `Alt+Shift++` to duplicate the focused pane in its current directory. Open Windows Terminal with `wt` from Win+R, change directory, and test both shortcuts. See [Windows Terminal setup and troubleshooting](docs/new-pc-dev-setup.md#daily-windows-workflow) for details.
 
-Run it from the checkout you want to keep. It installs or verifies the core tools and Codex CLI, copies the Neovim config, manages one Meowsky import in each installed PowerShell edition's user profile, installs global Codex instructions, and sets `MEOWSKY_DEVKIT_HOME` for the session-context template. If an existing global `AGENTS.md` differs, type `replace` when prompted to install the full template and save a backup next to the original. Press Enter to keep your copy. The installer verifies command discovery, a temporary C build, and headless C/TypeScript editor support before reporting success. Open a new terminal afterwards so it inherits the persistent PATH and profile changes.
+Run it from the checkout you want to keep. It installs or verifies the core tools and Codex CLI, copies the Neovim config, manages one Meowsky import in the PowerShell 7 console profile, installs global Codex instructions, and sets `MEOWSKY_DEVKIT_HOME` for the session-context template. If an existing global `AGENTS.md` differs, type `replace` when prompted to install the full template and save a backup next to the original. Press Enter to keep your copy. The installer verifies command discovery, a temporary C build, and headless C/TypeScript editor support before reporting success. Open a new PowerShell 7 terminal afterwards so it inherits the persistent PATH and profile changes.
 
 On Windows, the workspace defaults to `C:\meowsky`. To use another workspace, set the user-level `WORK_HOME` to an absolute path and open a new terminal.
 

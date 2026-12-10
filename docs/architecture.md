@@ -1,6 +1,6 @@
 # Feature architecture
 
-`powershell/profile.ps1` remains the installed import. It loads core infrastructure, an explicit feature list, the small CLI dispatcher and completion. Dot-sourcing preserves interactive functions and Windows PowerShell 5.1 scope.
+`powershell/profile.ps1` remains the installed import. It loads core infrastructure, an explicit feature list, the small CLI dispatcher and completion. Dot-sourcing keeps the commands available in the interactive shell. Windows setup targets PowerShell 7.
 
 ## Feature contract
 
@@ -55,7 +55,7 @@ Removing an ordinary feature directory removes its registered commands on a fres
 
 ## Installation boundaries
 
-`scripts/installer/features/profile.ps1` checks persistent execution policies in each installed PowerShell edition before installing profile imports. With all persistent scopes undefined, it sets and verifies `CurrentUser RemoteSigned`. Explicit policies are preserved; `Restricted` and `AllSigned` stop setup because the maintained Meowsky profile is unsigned. Policy checks ignore process-only overrides such as bootstrap `Bypass`. Installer policy tests mock the policy cmdlets and never change user configuration.
+`scripts/installer/features/profile.ps1` checks the selected PowerShell 7 executable's persistent execution policies before adding the import to its reported console profile. With all persistent scopes undefined, it sets and verifies `CurrentUser RemoteSigned`. Explicit policies are preserved; `Restricted` and `AllSigned` stop setup because the maintained Meowsky profile is unsigned. Policy checks ignore process-only overrides such as bootstrap `Bypass`. Installer policy tests mock the policy cmdlets and never change user configuration.
 
 `scripts/installer/features/terminal.ps1` configures directory-inheriting split shortcuts. It consumes Identity's existing Terminal settings discovery, JSONC span reader, and guarded backup writer without loading or applying a theme. The installer registry runs it after profile installation. ID-based bindings receive separate actions when needed so unrelated bindings sharing an original action retain their behavior. Missing or ambiguous settings and conflicting custom shortcut options fail with guidance rather than replacing an unknown configuration. Run `powershell -NoProfile -File tests/verify-terminal-directory.ps1` for isolated shortcut and prompt checks, also supported under `pwsh`.
 

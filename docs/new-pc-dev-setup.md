@@ -4,7 +4,7 @@ The repository is the source of truth for editor and shell configuration. Link t
 
 ## Windows
 
-From the repository root:
+Open PowerShell 7 and run setup from the repository root:
 
 ```powershell
 .\scripts\install-windows.ps1
@@ -12,11 +12,11 @@ From the repository root:
 .\scripts\install-windows.ps1 -Upgrade
 ```
 
-Windows 11 with App Installer (`winget.exe`) is the supported prerequisite. The installer installs or verifies Git, Node.js, Neovim, tree-sitter, eza, Pandoc, Codex CLI, a compatible GCC/GDB pair, Zig tooling, editor plugins, language servers, and parsers. It copies the managed Neovim configuration, maintains a marked import of [powershell/profile.ps1](../powershell/profile.ps1) in the Windows PowerShell 5.1 user profile and the PowerShell 7 user profile when that edition is installed, and verifies the resulting environment. Existing healthy tools are reused. Node.js supplies npm for Codex installation when Codex is missing. Package managers may request elevation if a particular package requires it; the installer does not require elevation for its profile or user PATH changes. See [C development](c-development.md) for the compiler, Neovim, and GDB workflow.
+Windows 11 requires App Installer (`winget.exe`) and a working PowerShell 7 installation on PATH. PowerShell 7.6 LTS is the intended support baseline once verified, and the installer currently accepts any PowerShell 7 release. The installer installs or verifies Git, Node.js, Neovim, tree-sitter, eza, Pandoc, Codex CLI, a compatible GCC/GDB pair, Zig tooling, editor plugins, language servers, and parsers. It copies the managed Neovim configuration, maintains a marked import of [powershell/profile.ps1](../powershell/profile.ps1) in the PowerShell 7 console profile, and verifies the resulting environment in a fresh PowerShell 7 process. Existing Windows PowerShell 5.1 profiles are preserved. Existing healthy tools are reused. Node.js supplies npm for Codex installation when Codex is missing. Package managers may request elevation if a particular package requires it; the installer does not require elevation for its profile or user PATH changes. See [C development](c-development.md) for the compiler, Neovim, and GDB workflow.
 
 Codex natively reads `AGENTS.md` from `CODEX_HOME` (or `~/.codex` when unset) and then applicable project directories. The Windows installer copies the Meowsky template if the global file is missing. If your copy differs, the installer shows both paths. Type `replace` to install the full template and save the original as an `AGENTS.md.meowsky-backup-*` file in the same directory. Press Enter to keep your copy. If input is unavailable, setup keeps your copy and reports it. To run only this step, use `powershell -NoProfile -File features/codex/install-instructions.ps1`. Start a new Codex session to load the installed instructions. Project `AGENTS.md` files can add more specific guidance. [Meowsky template](../features/codex/global-instructions.md)
 
-`MEOWSKY_DEVKIT_HOME` points to this checkout. Keep the checkout available: the profile loads `core/` and `features/` directly. The installer maintains one marked Meowsky import per supported profile, updates that import after relocation, and backs up an existing profile before changing it. It removes only legacy imports identified by the historic Meowsky comment; an unmarked import is preserved and reported as an error for review. Open a new terminal after installation to inherit persistent PATH and profile changes. Running the same command again is safe and checks the installation again.
+`MEOWSKY_DEVKIT_HOME` points to this checkout. Keep the checkout available: the profile loads `core/` and `features/` directly. The installer maintains one marked Meowsky import in the PowerShell 7 console profile, updates that import after relocation, and backs up an existing profile before changing it. It removes only legacy imports identified by the historic Meowsky comment; an unmarked import is preserved and reported as an error for review. Open a new PowerShell 7 terminal after installation to inherit persistent PATH and profile changes. Running the same command again is safe and checks the installation again.
 
 Neovim files installed by Meowsky are tracked in `%LOCALAPPDATA%\nvim\.meowsky-managed.json`. A rerun reuses matching files or backs up and updates files that still match the installer's previous hashes. An unrelated or manually edited `init.lua` or C module is left untouched and reported instead of being overwritten.
 
@@ -57,7 +57,7 @@ meowsky -h
 
 ### Python for C tests
 
-The Windows installer reuses a working Python 3.7 or later on persistent PATH. If needed, it installs Python 3.13 through WinGet. The final verification compiles a temporary C program and runs `meowsky test` in each installed PowerShell edition.
+The Windows installer reuses a working Python 3.7 or later on persistent PATH. If needed, it installs Python 3.13 through WinGet. The final verification compiles a temporary C program and runs `meowsky test` in a fresh PowerShell 7 process.
 
 If setup reports a Python PATH problem, open a fresh PowerShell window and run `where.exe python` and `python --version`. If the Windows Store alias takes precedence over an installed interpreter, disable that alias under **App execution aliases** or move the Python directory ahead of it on PATH, then rerun setup.
 
@@ -66,10 +66,10 @@ If setup reports a Python PATH problem, open a fresh PowerShell window and run `
 On a fresh machine, if Windows blocks the installer because scripts are disabled, run:
 
 ```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\install-windows.ps1
+pwsh.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\install-windows.ps1
 ```
 
-The process-only bypass lets setup run; it does not enable profiles in future terminals. During profile setup, the installer checks persistent policies separately in Windows PowerShell 5.1 and PowerShell 7 when installed. If all persistent scopes are undefined, it configures and verifies `CurrentUser RemoteSigned`, which allows local profile scripts without administrator permission. Reruns preserve that setting. Existing explicit policies are preserved. A restrictive or signed-script-only policy stops setup with guidance; organization policies require administrator review.
+The process-only bypass lets setup run; it does not enable profiles in future terminals. During profile setup, the installer checks persistent policies for PowerShell 7. If all persistent scopes are undefined, it configures and verifies `CurrentUser RemoteSigned`, which allows local profile scripts without administrator permission. Reruns preserve that setting. Existing explicit policies are preserved. A restrictive or signed-script-only policy stops setup with guidance; organization policies require administrator review.
 
 For an existing installation whose profile fails to load, inspect `Get-ExecutionPolicy -List`. If permitted, run `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` in the affected PowerShell edition, then `. $PROFILE`, or open a fresh pane. This matches the [PowerShell execution-policy documentation](https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_execution_policies).
 
