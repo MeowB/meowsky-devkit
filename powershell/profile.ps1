@@ -21,6 +21,14 @@ foreach ($coreFile in @('paths', 'terminal', 'git', 'directory-tree', 'feature-l
 Enable-MeowskyTerminalDirectoryReporting
 if (Get-Module -ListAvailable -Name PSReadLine) {
   Set-PSReadLineKeyHandler -Key Tab -Function MenuComplete
+  if (-not [Console]::IsOutputRedirected -and
+      (Get-Command Set-PSReadLineOption).Parameters.ContainsKey('PredictionSource')) {
+    try {
+      Set-PSReadLineOption -PredictionSource History -PredictionViewStyle InlineView -ErrorAction Stop
+    } catch [System.ArgumentException] {
+      # PSReadLine rejects predictions when the console lacks virtual terminal support.
+    }
+  }
   # Use bright ANSI slots so input highlighting follows the active Terminal palette.
   $meowskyEscape = [char]27
   Set-PSReadLineOption -Colors @{

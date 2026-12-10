@@ -55,6 +55,14 @@ meowsky -h
 
 `gcc` and `gdb` should resolve to the same toolchain directory. For isolated checks of profile reconciliation, PATH logic, and installation module wiring without changing user configuration, run `powershell -NoProfile -File tests/verify-windows-installer.ps1` from this checkout. Rerun `scripts/install-windows.ps1` to repair or verify an existing installation; use `-Upgrade` only when you also want package upgrade checks.
 
+### PowerShell history suggestions
+
+In Windows Terminal, DevKit shows inline suggestions from your local PowerShell command history. Run a harmless command, then type the first few characters again. Press `Right Arrow` at the end of the line to accept the suggestion or `Tab` to open the completion menu.
+
+If the desktop already loads the DevKit profile, update its checkout and open a fresh PowerShell tab. Run `(Get-PSReadLineOption).PredictionSource` in that tab to verify that it reports `History`.
+
+Windows PowerShell 5.1 includes PSReadLine 2.0.0, which predates history predictions. If the loaded version from `(Get-Module PSReadLine).Version` is older than 2.1, run `Install-Module -Name PSReadLine -Scope CurrentUser -Force` in that PowerShell edition, then open a fresh tab. [Microsoft PSReadLine documentation](https://learn.microsoft.com/powershell/scripting/learn/shell/using-predictors)
+
 ### Python for C tests
 
 The Windows installer reuses a working Python 3.7 or later on persistent PATH. If needed, it installs Python 3.13 through WinGet. The final verification compiles a temporary C program and runs `meowsky test` in each installed PowerShell edition.
