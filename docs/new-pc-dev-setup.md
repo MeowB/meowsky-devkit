@@ -2,6 +2,8 @@
 
 The repository is the source of truth for editor and shell configuration. Link to the maintained files rather than copying implementations out of this guide.
 
+The DevKit's PowerShell 7 setup and verification target Windows. PowerShell support for Linux and macOS is deferred. For the existing Bash setup on Linux, see [Linux / Ubuntu](#linux--ubuntu).
+
 ## Windows
 
 Open PowerShell 7 and run setup from the repository root:
