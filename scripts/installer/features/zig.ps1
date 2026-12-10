@@ -140,7 +140,7 @@ foreach (`$arg in `$args) {
 exit `$LASTEXITCODE
 "@ | Set-Content -Encoding UTF8 "$tools\c++.ps1"
 
-Set-Content -Encoding ASCII "$tools\cc.cmd" "@powershell -NoProfile -ExecutionPolicy Bypass -File `"$tools\cc.ps1`" %*"
-Set-Content -Encoding ASCII "$tools\c++.cmd" "@powershell -NoProfile -ExecutionPolicy Bypass -File `"$tools\c++.ps1`" %*"
+Set-Content -Encoding ASCII "$tools\cc.cmd" '@pwsh.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0cc.ps1" %*'
+Set-Content -Encoding ASCII "$tools\c++.cmd" '@pwsh.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0c++.ps1" %*'
 }
 

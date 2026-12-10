@@ -194,6 +194,31 @@ try {
   Assert-True ((Get-MeowskyPathKey $freshState.Toolchain) -eq $binKey) 'Fresh shell inherits persisted toolchain selection'
   Assert-True ($script:pathState.Process -eq 'C:\Current' -and $script:toolchainState.Process -eq 'C:\Old') 'Installer process environment restored after fresh check'
 
+  . (Join-Path $repo 'scripts/installer/features/zig.ps1')
+  $tools = Join-Path $fixture "compiler wrappers"
+  New-Item -ItemType Directory -Path $tools | Out-Null
+  $script:zigPath = Join-Path $fixture 'fake zig.ps1'
+  @'
+[pscustomobject]@{ Major = $PSVersionTable.PSVersion.Major; Arguments = @($args) } | ConvertTo-Json -Compress
+exit 23
+'@ | Set-Content -LiteralPath $script:zigPath -Encoding ASCII
+  Install-MeowskyZigWrappers
+  $hasPwsh = Get-Command pwsh.exe -CommandType Application -ErrorAction SilentlyContinue
+  foreach ($driver in @('cc', 'c++')) {
+    $wrapper = Join-Path $tools "$driver.cmd"
+    $command = (Get-Content -Raw -LiteralPath $wrapper).Trim()
+    $expectedCommand = '@pwsh.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0{0}.ps1" %*' -f $driver
+    Assert-True ($command -ceq $expectedCommand) "$driver launches PowerShell 7 and resolves its companion script relative to itself"
+    if ($hasPwsh) {
+      $output = & $wrapper '-target' 'discard-first' '--target' 'discard-second' 'x86_64-pc-windows-msvc' '-c' 'source with spaces.c'
+      Assert-True ($LASTEXITCODE -eq 23) "$driver propagates the compiler exit code"
+      $invocation = $output | ConvertFrom-Json
+      Assert-True ($invocation.Major -eq 7) "$driver runs in PowerShell 7"
+      Assert-True (($invocation.Arguments -join '|') -ceq "$driver|-c|source with spaces.c") "$driver filters target arguments and forwards the source path"
+    }
+  }
+  if (-not $hasPwsh) { Write-Host 'SKIP: Zig wrapper execution requires pwsh.exe.' }
+
   # Exercise the installer's real compiler decision function with side effects mocked.
   . (Join-Path $repo 'scripts/installer/features/compiler.ps1')
   $Msys2Root = ''
