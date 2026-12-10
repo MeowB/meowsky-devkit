@@ -142,7 +142,11 @@ function Start-MeowskyWorkspaceLayout {
       if (-not $title) { $title = $root.TrimEnd('\', '/') }
       $paneStart += @('--title', $title, '--suppressApplicationTitle')
     }
-    $paneStart += @('powershell.exe', '-NoLogo', '-NoExit', '-EncodedCommand')
+    $pwsh = (Get-Command pwsh.exe -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1).Source
+    if (-not $pwsh) {
+      throw 'PowerShell 7 (pwsh.exe) was not found. Install PowerShell 7 and make it available on PATH.'
+    }
+    $paneStart += @($pwsh, '-NoLogo', '-NoExit', '-EncodedCommand')
 
     $wt = (Get-Command wt.exe -ErrorAction SilentlyContinue).Source
 
@@ -154,7 +158,13 @@ function Start-MeowskyWorkspaceLayout {
     $promptPath = New-MeowskyCodexPromptFile -Prompt $Prompt
 
     $promptPathEncoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($promptPath))
-    $profilePrelude = "`$WarningPreference = 'SilentlyContinue'`r`n. `$PROFILE`r`nReset-MeowskyTerminalColors`r`n`$WarningPreference = 'Continue'"
+    $profilePath = (Join-Path $script:MeowskyRoot 'powershell/profile.ps1').Replace("'", "''")
+$profilePrelude = @"
+if (-not (Get-Command meowsky -CommandType Function -ErrorAction SilentlyContinue)) {
+  . '$profilePath'
+}
+Reset-MeowskyTerminalColors
+"@
     $codexArguments = @()
     if ($ShowWorkspaceTitle) {
       $codexArguments += @('-c', 'tui.terminal_title=[]')

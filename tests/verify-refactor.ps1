@@ -328,9 +328,14 @@ try {
   function Invoke-TestCodex { $script:codexArgs = $args }
   function Get-MeowskyGitSummary { param([string]$Root) 'Git fixture' }
   # Force the original fallback branch; no installed npm shim is used.
+  $script:fixturePwsh = 'C:\Program Files\PowerShell\7\pwsh.exe'
   function Get-Command {
     param([string]$Name, $CommandType, $ErrorAction)
     if ($Name -eq 'codex') { return $null }
+    if ($Name -eq 'pwsh.exe') {
+      if ($script:fixturePwsh) { return [pscustomobject]@{ Source = $script:fixturePwsh } }
+      return
+    }
     if ($Name -eq 'wt.exe') { return [pscustomobject]@{ Source = 'Invoke-TestWt' } }
     Microsoft.PowerShell.Core\Get-Command @PSBoundParameters
   }
@@ -341,11 +346,17 @@ try {
   Assert-Equal $script:themeResets 1 'Codex restores terminal theme defaults'
   meowsky codex $env:WORK_HOME
   Assert-Equal $script:codexArgs[1] $env:WORK_HOME 'Codex explicit directory'
+  $pwshPath = $script:fixturePwsh
+  $script:fixturePwsh = $null
+  Assert-Throws { meowsky ./ } 'PowerShell 7 (pwsh.exe) was not found. Install PowerShell 7 and make it available on PATH.'
+  Assert-Equal $script:terminalArgs.Count 0 'Missing PowerShell 7 does not launch Terminal'
+  $script:fixturePwsh = $pwshPath
   meowsky ./
   Assert-Equal ($script:terminalArgs[0..2] -join ',') '--fullscreen,-w,-1' 'Terminal startup flags'
   $encoded = @()
   for ($i = 0; $i -lt $script:terminalArgs.Count; $i++) {
     if ($script:terminalArgs[$i] -eq '-EncodedCommand') {
+      Assert-Equal $script:terminalArgs[$i-3] $pwshPath 'Each pane uses the resolved PowerShell 7 executable'
       $decoded = [Text.Encoding]::Unicode.GetString([Convert]::FromBase64String($script:terminalArgs[$i+1]))
       $encoded += $decoded
       $errors = $null
@@ -556,7 +567,7 @@ try {
     if ($district -eq 'bach') {
       $expectedPaneStart += @('--title', 'bach', '--suppressApplicationTitle')
     }
-    $expectedPaneStart += @('powershell.exe', '-NoLogo', '-NoExit', '-EncodedCommand', '<script>', ';')
+    $expectedPaneStart += @($pwshPath, '-NoLogo', '-NoExit', '-EncodedCommand', '<script>', ';')
     $expectedArgs = @(
       '--fullscreen', '-w', '-1',
       'new-tab'
@@ -566,8 +577,14 @@ try {
       'move-focus', 'left'
     )
     Assert-Equal ($districtArgs -join ',') ($expectedArgs -join ',') "$district one tab, two panes, 70/30 split and Codex focus"
-    $expectedShell = "`$WarningPreference = 'SilentlyContinue'`r`n. `$PROFILE`r`nReset-MeowskyTerminalColors`r`n`$WarningPreference = 'Continue'"
-    Assert-Equal $districtPanes[1] $expectedShell "$district shell only loads profile and restores terminal defaults"
+    $fallbackPath = (Join-Path $repo 'powershell/profile.ps1').Replace("'", "''")
+    $expectedShell = @"
+if (-not (Get-Command meowsky -CommandType Function -ErrorAction SilentlyContinue)) {
+  . '$fallbackPath'
+}
+Reset-MeowskyTerminalColors
+"@
+    Assert-Equal $districtPanes[1] $expectedShell "$district shell imports Meowsky only when profile startup leaves it unavailable"
     $normalizedCodex = $districtPanes[0] -replace "FromBase64String\('[^']+'\)", "FromBase64String('<prompt>')"
     $normalizedDevelopmentCodex = $developmentPanes[0] -replace "FromBase64String\('[^']+'\)", "FromBase64String('<prompt>')"
     Assert-Equal ($districtPanes[0].Contains($titleOverride)) ($district -eq 'bach') "$district title override scope"
