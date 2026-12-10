@@ -12,6 +12,11 @@ Challenge proposed designs, rules, implementation order, and priorities against 
 
 Ask only for information that could change the work. Ask early, group related questions, and keep each question short. Continue useful read-only work while an answer is pending. Give the user a reasonable opportunity to reply before using a stated assumption for an optional question. Silence, a queued question, or a Goal continuation never counts as approval.
 
+## Command-line guidance
+
+- Whenever you give the user a command to run, explain it in the same response, the first time you present it. Say what it does, where to run it when that matters, and what its relevant flags, arguments, placeholders, and shell syntax mean. For diagnostic or verification commands, say what to look for in the output and how it informs the next step.
+- Apply this by default across all workspaces, shells, and command-line tools. Keep explanations brief and build on what the user has already demonstrated. If the user explicitly asks for only the command or asks to skip the explanation, honor that request for the current response.
+
 ## Disposable project workspace
 
 In projects opened through Meowsky, use the root `.meowsky/` directory for task-specific development inputs, plans, investigation notes, review reports, handoffs, exports, and scratch scripts. Inspect files the user references there when relevant; do not read the whole directory by default. Its contents are supporting context and do not override user instructions or maintained project documentation.
