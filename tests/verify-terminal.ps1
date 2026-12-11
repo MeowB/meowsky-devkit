@@ -42,7 +42,7 @@ try {
       $statusOutput = ((Start-MeowskyStatusPanel -GitStatus $summary 6>&1 | ForEach-Object { $_.ToString() }) -join "`n")
       $statusColor = if ($workingTree -eq 'clean') { 32 } else { 33 }
       Assert-Equal ($statusOutput.Contains("${escape}[${statusColor}mWorking tree: ${workingTree}${escape}[39m")) $true 'Status distinguishes clean and dirty worktrees and restores foreground'
-      Assert-Equal ($statusOutput.Contains("${escape}[36m${renderRoot}${escape}[39m")) $true 'Project path uses theme cyan'
+      Assert-Equal ($statusOutput.Contains($renderRoot)) $false 'Status banner leaves the project path to the prompt'
       Assert-Equal ($statusOutput.Contains("${escape}[32m /\_/\   Meowsky${escape}[39m")) $true 'Header uses theme green'
       Assert-Equal ($statusOutput.Contains("${escape}[32mBranch:")) $false 'Other Git metadata retains default foreground'
     }

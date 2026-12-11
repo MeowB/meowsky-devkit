@@ -246,7 +246,6 @@ function Start-MeowskyStatusPanel {
   Write-Host "${escape}[32m /\_/\   Meowsky${escape}[39m"
   Write-Host "${escape}[32m( o.o )  work mode${escape}[39m"
   Write-Host "${escape}[32m > ^ <${escape}[39m"
-  Write-Host "${escape}[36m$((Get-Location).Path)${escape}[39m"
   Write-Host ''
   foreach ($line in ($GitStatus -split '\r?\n')) {
     if ($line -match '^Working tree: \d+ changed file\(s\)$') {
