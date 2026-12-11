@@ -81,6 +81,8 @@ function Set-MeowskyDirectoryPrompt {
     if (-not $global:MeowskyDirectoryPrompt) { return }
     $enter = Get-PSReadLineKeyHandler -Bound | Where-Object Key -eq 'Enter'
     if ($enter.Function -eq 'MeowskyAcceptLine') { Set-PSReadLineKeyHandler -Key Enter -Function AcceptLine }
+    $clear = Get-PSReadLineKeyHandler -Bound | Where-Object Key -eq 'Ctrl+l'
+    if ($clear.Function -eq 'MeowskyClearScreen') { Set-PSReadLineKeyHandler -Key Ctrl+l -Function ClearScreen }
     $global:MeowskyTerminalPromptRenderer = $global:MeowskyTerminalOriginalPrompt
     $global:MeowskyDirectoryPrompt = $null
     return
@@ -115,6 +117,15 @@ function Set-MeowskyDirectoryPrompt {
       }
     }
     [Microsoft.PowerShell.PSConsoleReadLine]::AcceptLine($key, $arg)
+  }
+  $clear = Get-PSReadLineKeyHandler -Bound | Where-Object Key -eq 'Ctrl+l'
+  if ($clear.Function -eq 'ClearScreen') {
+    Set-PSReadLineKeyHandler -Key Ctrl+l -BriefDescription MeowskyClearScreen -ScriptBlock {
+      param($key, $arg)
+      # ClearScreen invokes the prompt and redraws the current input buffer.
+      $global:MeowskyDirectoryPrompt.Location = $null
+      [Microsoft.PowerShell.PSConsoleReadLine]::ClearScreen($key, $arg)
+    }
   }
   $global:MeowskyDirectoryPrompt = @{ Location = $null; HistoryId = $null; Submitting = $false }
   $global:MeowskyTerminalPromptRenderer = ${function:Get-MeowskyDirectoryPromptText}
