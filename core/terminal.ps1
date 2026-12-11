@@ -27,7 +27,13 @@ function Enable-MeowskyTerminalDirectoryReporting {
 
 function Get-MeowskyDirectoryPromptText {
   $state = $global:MeowskyDirectoryPrompt
-  if ($state.Submitting) { return "$([char]0x2502)  " }
+  $promptColor = ''
+  $resetColor = ''
+  if ($env:SSH_CONNECTION) {
+    $promptColor = "$([char]27)[96m"
+    $resetColor = "$([char]27)[39m"
+  }
+  if ($state.Submitting) { return "$promptColor$([char]0x2502)$resetColor  " }
 
   if (-not [Console]::IsOutputRedirected -and [Console]::CursorLeft -ne 0) {
     $Host.UI.WriteLine('')
@@ -37,11 +43,11 @@ function Get-MeowskyDirectoryPromptText {
   $reset = $previousCommand -and $previousCommand.Id -ne $state.HistoryId -and
     $previousCommand.CommandLine -match '^\s*(pwd|Get-Location|clear|cls|Clear-Host)\s*;?\s*(#.*)?$'
   if ($reset -or $state.Location -cne $location) {
-    $Host.UI.WriteLine("$([char]0x250C) $location")
+    $Host.UI.WriteLine("$promptColor$([char]0x250C) $location$resetColor")
     $state.Location = $location
   }
   if ($previousCommand) { $state.HistoryId = $previousCommand.Id }
-  "$([char]0x2514)$([char]0x2500) "
+  "$promptColor$([char]0x2514)$([char]0x2500)$resetColor "
 }
 
 function Set-MeowskyDirectoryPrompt {
