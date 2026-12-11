@@ -19,6 +19,13 @@ foreach ($coreFile in @('paths', 'terminal', 'git', 'directory-tree', 'feature-l
   . (Join-Path $script:MeowskyRoot "core/$coreFile.ps1")
 }
 Enable-MeowskyTerminalDirectoryReporting
+$meowskyElevatedColors = Enable-MeowskyElevatedTerminalColors
+if ($meowskyElevatedColors) {
+  $meowskyElevatedRed = $PSStyle.Foreground.FromRgb(255, 80, 80)
+  foreach ($meowskyFormatColor in $PSStyle.Formatting.PSObject.Properties) {
+    $meowskyFormatColor.Value = $meowskyElevatedRed
+  }
+}
 if (Get-Module -ListAvailable -Name PSReadLine) {
   Set-PSReadLineKeyHandler -Key Tab -Function MenuComplete
   if (-not [Console]::IsOutputRedirected -and
@@ -31,7 +38,7 @@ if (Get-Module -ListAvailable -Name PSReadLine) {
   }
   # Use bright ANSI slots so input highlighting follows the active Terminal palette.
   $meowskyEscape = [char]27
-  Set-PSReadLineOption -Colors @{
+  $meowskyInputColors = @{
     Default = "${meowskyEscape}[39m"
     Comment = "${meowskyEscape}[90m"
     Keyword = "${meowskyEscape}[92m"
@@ -45,5 +52,16 @@ if (Get-Module -ListAvailable -Name PSReadLine) {
     Member = "${meowskyEscape}[96m"
     Error = "${meowskyEscape}[91m"
   }
+  if ($meowskyElevatedColors) {
+    foreach ($meowskyColorOption in (Get-PSReadLineOption).PSObject.Properties.Name -like '*Color') {
+      $meowskyColorKey = $meowskyColorOption -replace '(Token)?Color$'
+      $meowskyInputColors[$meowskyColorKey] = $meowskyElevatedRed
+    }
+    $meowskyInputColors.Selection += "${meowskyEscape}[7m"
+    if ($meowskyInputColors.ContainsKey('ListPredictionSelected')) {
+      $meowskyInputColors.ListPredictionSelected += "${meowskyEscape}[7m"
+    }
+  }
+  Set-PSReadLineOption -Colors $meowskyInputColors
   if ($env:MEOWSKY_DIRECTORY_PROMPT -ne 'off') { Set-MeowskyDirectoryPrompt }
 }

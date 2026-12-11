@@ -4,6 +4,30 @@ function Reset-MeowskyTerminalColors {
   [Console]::Write(([char]27).ToString() + '[39;49m')
 }
 
+function Enable-MeowskyElevatedTerminalColors {
+  if (-not $IsWindows -or $Host.Name -ne 'ConsoleHost' -or -not $Host.UI.SupportsVirtualTerminal -or
+      [Console]::IsInputRedirected -or [Console]::IsOutputRedirected) { return $false }
+
+  $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
+  try {
+    $principal = [Security.Principal.WindowsPrincipal]::new($identity)
+    if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) { return $false }
+  } finally {
+    $identity.Dispose()
+  }
+
+  if (-not $global:MeowskyElevatedForegroundExitRegistered) {
+    Register-EngineEvent -SourceIdentifier PowerShell.Exiting -SupportEvent -ErrorAction Stop -Action {
+      [Console]::Write("$([char]27)]110$([char]7)$([char]27)[39m")
+    } | Out-Null
+    $global:MeowskyElevatedForegroundExitRegistered = $true
+  }
+
+  # Set the pane default so ordinary output returns to red after an SGR reset.
+  [Console]::Write("$([char]27)]10;#FF5050$([char]7)$([char]27)[39m")
+  $true
+}
+
 function Enable-MeowskyTerminalDirectoryReporting {
   # Wrap once, preserving the prompt that was installed before Meowsky loaded.
   if ($global:MeowskyTerminalPromptInstalled) { return }
